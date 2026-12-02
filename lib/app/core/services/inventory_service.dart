@@ -333,6 +333,34 @@ class InventoryService with ChangeNotifier {
     notifyListeners();
   }
 
+  /// Informa à API que o TXT do inventário foi baixado e atualiza
+  /// `inventLastDownload` na lista em memória.
+  /// Retorna a data gravada pela API, ou `null` se a chamada falhar.
+  Future<DateTime?> registerLastDownload(String inventCode) async {
+    final response = await inventoryRepository.updateLastDownload(inventCode);
+
+    if (!response.success || response.data == null) {
+      debugPrint('⚠️ registerLastDownload($inventCode): ${response.message}');
+      return null;
+    }
+
+    final date = response.data!;
+
+    final idx = _allInventories.indexWhere((i) => i.inventCode == inventCode);
+    if (idx != -1) {
+      _allInventories[idx] =
+          _allInventories[idx].copyWith(inventLastDownload: date);
+    }
+    _inventories = _inventories
+        .map((i) => i.inventCode == inventCode
+            ? i.copyWith(inventLastDownload: date)
+            : i)
+        .toList();
+
+    notifyListeners();
+    return date;
+  }
+
   Future<InventoryModel?> getInventoryByGuidInventCode(
     String guid,
     String inventCode,

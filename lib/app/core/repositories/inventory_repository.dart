@@ -119,6 +119,17 @@ class InventoryRepository {
         fallback: 'Inventário excluído com sucesso.',
       );
 
+  /// Registra o download do TXT do inventário.
+  /// A API grava a data/hora atual em `inventory.invent_last_download`
+  /// e devolve o valor gravado em `inventLastDownload`.
+  Future<ApiResponse<DateTime>> updateLastDownload(String inventCode) =>
+      _request(
+        () => apiClient.putAuth('$_base/Inventory/$inventCode/LastDownload'),
+        onSuccess: (body, _) =>
+            DateTime.tryParse((body['inventLastDownload'] ?? '').toString()) ??
+            DateTime.now(),
+      );
+
   // =========================================================================
   // INVENTORY HEADER (cadastro de Name_inventory/description/sales_channel_only)
   // =========================================================================

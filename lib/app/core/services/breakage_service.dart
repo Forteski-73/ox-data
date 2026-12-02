@@ -358,6 +358,8 @@ class BreakageService with ChangeNotifier {
     required String storeId,
     required String productId,
     required int quantity,
+    int saucerQuantity = 0,
+    int cupQuantity = 0,
     required String reason,
     required Uint8List photoBytes,
   }) async {
@@ -368,6 +370,8 @@ class BreakageService with ChangeNotifier {
       storeId: storeId,
       productId: productId,
       quantity: quantity,
+      saucerQuantity: saucerQuantity,
+      cupQuantity: cupQuantity,
       reason: reason,
       photoUrl: upload.data!,
     ));
@@ -379,10 +383,12 @@ class BreakageService with ChangeNotifier {
     return response;
   }
 
-  /// Edita foto e/ou quantidade com justificativa (somente o Gerente).
+  /// Edita foto e/ou quantidades com justificativa (somente o Gerente).
   Future<ApiResponse<bool>> editBreakage(
     BreakageModel breakage, {
     int? quantity,
+    int? saucerQuantity,
+    int? cupQuantity,
     Uint8List? photoBytes,
     required String justification,
   }) async {
@@ -397,6 +403,8 @@ class BreakageService with ChangeNotifier {
     final response = await _breakageRepository.edit(
       breakage.breakageId,
       quantity: quantity,
+      saucerQuantity: saucerQuantity,
+      cupQuantity: cupQuantity,
       photoUrl: photoUrl,
       justification: justification,
     );

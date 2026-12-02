@@ -68,11 +68,13 @@ class BreakageRepository {
     return _post(ApiRoutes.breakage, breakage.toCreateMap(), 'Erro ao salvar quebra');
   }
 
-  /// Edita foto e/ou quantidade (somente os campos alterados).
+  /// Edita foto e/ou quantidades (somente os campos alterados).
   /// POST /v1/Breakage/{id}/edit
   Future<ApiResponse<bool>> edit(
     int breakageId, {
     int? quantity,
+    int? saucerQuantity,
+    int? cupQuantity,
     String? photoUrl,
     required String justification,
   }) {
@@ -80,6 +82,8 @@ class BreakageRepository {
       ApiRoutes.breakageAction(breakageId, 'edit'),
       {
         if (quantity != null) 'quantity': quantity,
+        if (saucerQuantity != null) 'saucerQuantity': saucerQuantity,
+        if (cupQuantity != null) 'cupQuantity': cupQuantity,
         if (photoUrl != null) 'photoUrl': photoUrl,
         'justification': justification,
       },

@@ -205,7 +205,13 @@ Campos, nesta ordem:
    - **[NOVO]** Depois de escolher o produto, mostrar o **valor unitário** (só leitura).
 4. **Quantidade**: inteiro ≥ 1, botões − / +.
    - **[NOVO]** Mostrar o **valor total** (quantidade × unitário), atualizado ao mudar a quantidade.
-5. **Motivo da ocorrência**: dropdown com lista fixa:
+5. **Conjunto pires e xícara**: toggle switch, desligado por padrão.
+   - Ligado: mostra **Quantidade de pires** e **Quantidade de xícaras** (inteiro ≥ 1, botões − / +,
+     começando em 1). Nenhuma das duas passa da **Quantidade**: o + desabilita no limite e, se a
+     Quantidade diminuir, elas são reduzidas junto.
+   - Desligado: as duas quantidades são zeradas e os campos ficam escondidos.
+   - Não altera o valor total.
+6. **Motivo da ocorrência**: dropdown com lista fixa:
    - Acidente de Manuseio / Queda
    - Tombamento de Palete / Empilhadeira
    - Falha de Embalagem / Caixa Danificada
@@ -288,6 +294,11 @@ aqui — ações só na fila (aba Aprovações). Isso garante a regra "cada perf
 - Filtros de status por perfil:
   - GERENTE_LOJA e CONTROLES_INT: Todos, Pend. Gerente, Pend. CI, Reprovados (CI), Aprovados,
     Baixados, Excluídos (e Rejeitados (legado), só se houver).
+- Só com os filtros **Todos** e **Baixados** (filtros locais, aplicados sobre a lista já carregada):
+  - **Pesquisar**: parte do nome do produto ou da loja, sem diferenciar maiúsculas e acentos.
+  - Switch **"Considerar reprovados?"** (desligado ao abrir a tela): desligado, esconde os registros que já
+    foram reprovados alguma vez (`returnCount > 0`).
+  - A seleção e a exportação consideram só o que está visível.
 - Cor da barra lateral por status (`_statusColor`):
   `PENDENTE_GERENTE` = âmbar, `PENDENTE_CI` = laranja, `DEVOLVIDO` = vermelho,
   `APROVADO` = verde, `BAIXADO` = azul, `EXCLUIDO` = cinza, `REJEITADO` = vermelho.
@@ -304,9 +315,12 @@ aqui — ações só na fila (aba Aprovações). Isso garante a regra "cada perf
     **Aprovado Gerente por**, **Data Aprov. Gerente**, **Aprovado CI por**, **Data Aprov. CI**,
     **Qtd. Reprovações**, Último Motivo Reprovação/Exclusão, **Qtd. Edições**, Baixado por,
     **Data Baixa**, Foto.
+  - Só no Excel, logo depois de Quantidade: **Quantidade de Pires** e **Quantidade de Xícaras**
+    (0 quando não é conjunto).
   - No Excel, as colunas de valor são **numéricas** (`DoubleCellValue`) com formato
     `#,##0.00`, para que dê para somar na planilha. No `.txt`, usar vírgula decimal (`pt_BR`).
-  - Última linha do Excel: **TOTAL** com a soma de Quantidade e Valor Total.
+  - Última linha do Excel: **TOTAL** com a soma de Quantidade, Quantidade de Pires, Quantidade de
+    Xícaras e Valor Total.
   - Nome do arquivo: `quebras_AAAAMMDD_HHMM`.
   - Salvo com `DownloadFile.saveBytes` / `DownloadFile.saveTxt` (web baixa o arquivo;
     mobile abre o compartilhar).
@@ -316,7 +330,8 @@ aqui — ações só na fila (aba Aprovações). Isso garante a regra "cada perf
 - **Quem**: só o **Gerente** da loja do registro.
 - **Quando**: só nos status `PENDENTE_GERENTE` e `DEVOLVIDO`. Em qualquer outro status o
   botão não aparece e a API recusa.
-- **O quê**: apenas **foto** e **quantidade**. Loja, produto e motivo não são editáveis.
+- **O quê**: apenas **foto**, **quantidade** e **conjunto pires e xícara** (switch e as duas
+  quantidades, com as mesmas regras do registro — ver 4.1). Loja, produto e motivo não são editáveis.
 - **Justificativa obrigatória** (mínimo 10 caracteres) num campo de texto no próprio diálogo.
   O botão **Salvar** fica desabilitado até haver alguma alteração **e** a justificativa.
 - Foto nova: mesmas regras do registro (câmera na hora, sem galeria). O upload vai para um
@@ -381,7 +396,7 @@ história; botão no topo para inverter a ordem)
 | Evento | Ícone / cor | Título exibido | Detalhe |
 |---|---|---|---|
 | `CRIADO` | `add_circle` / azul institucional | "Registrado por {usuário}" | Quantidade, motivo da quebra, miniatura da foto |
-| `EDITADO` | `edit` / âmbar | "{usuário} alterou {Quantidade/Foto}" | "{antigo} → {novo}" + justificativa. Foto: miniaturas antiga e nova lado a lado (toque amplia) |
+| `EDITADO` | `edit` / âmbar | "{usuário} alterou {Quantidade/Quantidade de pires/Quantidade de xícaras/Foto}" | "{antigo} → {novo}" + justificativa. Foto: miniaturas antiga e nova lado a lado (toque amplia) |
 | `APROVADO_GERENTE` | `check_circle` / verde | "Aprovado pelo gerente {usuário}" | "Enviado a Controles Internos" |
 | `REENVIADO_CI` | `send` / laranja | "Reenviado a Controles Internos por {usuário}" | Observação, se houver |
 | `DEVOLVIDO_CI` | `undo` / vermelho | "Reprovado por Controles Internos ({usuário})" | Motivo (destacado) + "Voltou para o gerente" |
@@ -482,16 +497,23 @@ Criar — `POST Breakage` (`BreakageModel.toCreateMap`):
   "storeId": "01",
   "productId": "002687",
   "quantity": 2,
+  "saucerQuantity": 0,
+  "cupQuantity": 0,
   "reason": "Acidente de Manuseio / Queda",
   "photoUrl": "https://oxfordtec.com.br/Imagens/QUEBRAS/002687/05112026_1426_001.jpg"
 }
 ```
+
+`saucerQuantity` e `cupQuantity`: ambos `0` (switch desligado) ou ambos `> 0` (switch ligado),
+regra garantida no banco por `ck_breakage_saucer_cup`. Nenhum dos dois pode passar de `quantity`.
 
 Editar — `POST Breakage/{id}/edit` (só os campos alterados; `justification` obrigatória):
 
 ```json
 {
   "quantity": 3,
+  "saucerQuantity": 2,
+  "cupQuantity": 3,
   "photoUrl": "https://oxfordtec.com.br/Imagens/QUEBRAS/002687/11112026_1015_002.jpg",
   "justification": "Recontagem: havia mais uma peça trincada no palete."
 }
@@ -764,6 +786,8 @@ Adicionar valores **no fim** do ENUM não altera os dados existentes.
 | `store_id` | `storeId` (+ `storeName` via JOIN) | Loja responsável (FK `store`) |
 | `product_id` | `productId` (+ `productName` via JOIN) | Produto quebrado (FK `product`) |
 | `quantity` | `quantity` | Quantas peças quebraram (editável pelo gerente) |
+| `saucer_quantity` | `saucerQuantity` | Quantidade de pires (0 = não é conjunto) |
+| `cup_quantity` | `cupQuantity` | Quantidade de xícaras (0 = não é conjunto) |
 | `unit_price` | `unitPrice` | Preço unitário gravado no registro |
 | `total_value` | `totalValue` | `quantity × unit_price` (coluna gerada) |
 | `reason` | `reason` | Motivo da quebra |

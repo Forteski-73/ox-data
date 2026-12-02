@@ -18,6 +18,14 @@ class InventoryModel {
   final InventoryStatus inventStatus;
   final double? inventTotal;
 
+  /// Data/hora do último download do TXT (inventory.invent_last_download).
+  /// Vem apenas da API — não é persistido no banco local.
+  final DateTime? inventLastDownload;
+
+  /// Data/hora em que o inventário foi finalizado (inventory.invent_finished).
+  /// Vem apenas da API — não é persistido no banco local.
+  final DateTime? inventFinished;
+
   /// Cabeçalho de inventário (inventory_header) vinculado no momento da
   /// criação — mesmo `invent_header_id` do inventory_guid do device.
   final int inventHeaderId;
@@ -34,6 +42,8 @@ class InventoryModel {
     this.inventUser,
     this.inventStatus = InventoryStatus.Iniciado,
     this.inventTotal,
+    this.inventLastDownload,
+    this.inventFinished,
     this.inventHeaderId = 1,
     this.isSynced,
   });
@@ -86,6 +96,12 @@ class InventoryModel {
           : map['InventTotal'] != null
               ? (map['InventTotal'] as num).toDouble()
               : null,
+      inventLastDownload: DateTime.tryParse(
+        (map['inventLastDownload'] ?? map['InventLastDownload'] ?? '').toString(),
+      ),
+      inventFinished: DateTime.tryParse(
+        (map['inventFinished'] ?? map['InventFinished'] ?? '').toString(),
+      ),
       isSynced: true, // veio da API → sincronizado
     );
   }
@@ -129,6 +145,8 @@ class InventoryModel {
     String? inventUser,
     InventoryStatus? inventStatus,
     double? inventTotal,
+    DateTime? inventLastDownload,
+    DateTime? inventFinished,
     bool? isSynced,
   }) {
     return InventoryModel(
@@ -141,6 +159,8 @@ class InventoryModel {
       inventUser: inventUser ?? this.inventUser,
       inventStatus: inventStatus ?? this.inventStatus,
       inventTotal: inventTotal ?? this.inventTotal,
+      inventLastDownload: inventLastDownload ?? this.inventLastDownload,
+      inventFinished: inventFinished ?? this.inventFinished,
       isSynced: isSynced ?? this.isSynced,
     );
   }

@@ -26,9 +26,9 @@ class BreakageStatus {
 
   /// Rótulo amigável exibido na tela (nunca mostrar o código cru).
   static String label(String status) => switch (status) {
-        pendenteGerente => 'Pend. Gerente',
-        pendenteCi      => 'Pend. Controles Internos',
-        devolvido       => 'Reprovado (CI)',
+        pendenteGerente => 'Pendente Gerente',
+        pendenteCi      => 'Pendente Controles Internos',
+        devolvido       => 'Reprovado Controles Internos',
         aprovado        => 'Aprovado',
         baixado         => 'Baixado',
         excluido        => 'Excluído',
@@ -38,9 +38,9 @@ class BreakageStatus {
 
   /// Rótulo curto usado nos chips de filtro.
   static String shortLabel(String status) => switch (status) {
-        pendenteGerente => 'Pend. Gerente',
-        pendenteCi      => 'Pend. CI',
-        devolvido       => 'Reprovados (CI)',
+        pendenteGerente => 'Pendente Gerente',
+        pendenteCi      => 'Pendente CI',
+        devolvido       => 'Reprovados CI',
         aprovado        => 'Aprovados',
         baixado         => 'Baixados',
         excluido        => 'Excluídos',
@@ -122,6 +122,10 @@ class BreakageModel {
   final String productId;
   final String? productName;
   final int quantity;
+
+  /// Conjunto pires e xícara: ambos 0 (não é conjunto) ou ambos > 0.
+  final int saucerQuantity;
+  final int cupQuantity;
   final double? unitPrice;
   final double? totalValue;
   final String reason;
@@ -146,6 +150,8 @@ class BreakageModel {
     required this.productId,
     this.productName,
     required this.quantity,
+    this.saucerQuantity = 0,
+    this.cupQuantity = 0,
     this.unitPrice,
     this.totalValue,
     required this.reason,
@@ -175,6 +181,8 @@ class BreakageModel {
       productId:         map['productId'] as String? ?? '',
       productName:       map['productName'] as String?,
       quantity:          quantity,
+      saucerQuantity:    map['saucerQuantity'] as int? ?? 0,
+      cupQuantity:       map['cupQuantity'] as int? ?? 0,
       unitPrice:         unitPrice,
       totalValue:        (map['totalValue'] as num?)?.toDouble() ?? (unitPrice == null ? null : unitPrice * quantity),
       reason:            map['reason'] as String? ?? '',
@@ -203,6 +211,8 @@ class BreakageModel {
       'storeId':    storeId,
       'productId':  productId,
       'quantity':   quantity,
+      'saucerQuantity': saucerQuantity,
+      'cupQuantity':    cupQuantity,
       'reason':     reason,
       'photoUrl':   photoUrl,
     };

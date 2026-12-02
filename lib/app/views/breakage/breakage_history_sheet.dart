@@ -31,7 +31,9 @@ Future<void> showBreakageHistorySheet({
           color: Colors.white,
           borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
         ),
-        child: _BreakageHistorySheet(
+        child: SafeArea(
+          top: false,
+          child: _BreakageHistorySheet(
           scrollController: scrollController,
           breakage: breakage,
           productName: productName,
@@ -39,6 +41,7 @@ Future<void> showBreakageHistorySheet({
           statusColor: statusColor,
           photoBuilder: photoBuilder,
           onPhotoTap: onPhotoTap,
+          ),
         ),
       ),
     ),
@@ -123,7 +126,7 @@ class _BreakageHistorySheetState extends State<_BreakageHistorySheet> {
 
   /// Quantidade registrada originalmente: a "antiga" da primeira troca de quantidade, ou a atual.
   String _originalQuantity(List<BreakageHistoryModel> events) {
-    final firstQtyEdit = events.where((e) => e.event == BreakageEvent.editado && !e.isPhotoChange).firstOrNull;
+    final firstQtyEdit = events.where((e) => e.event == BreakageEvent.editado && e.isQuantityChange).firstOrNull;
     return firstQtyEdit?.oldValue ?? '${_b.quantity}';
   }
 

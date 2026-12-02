@@ -7,13 +7,21 @@ import 'package:oxdata/app/core/models/breakage_model.dart';
 /// Alterações feitas no diálogo de edição (só os campos alterados vêm preenchidos).
 class BreakageEditResult {
   final int? quantity;
+  final int? saucerQuantity;
+  final int? cupQuantity;
   final Uint8List? photo;
   final String justification;
 
-  BreakageEditResult({this.quantity, this.photo, required this.justification});
+  BreakageEditResult({
+    this.quantity,
+    this.saucerQuantity,
+    this.cupQuantity,
+    this.photo,
+    required this.justification,
+  });
 }
 
-/// Abre o diálogo de edição de foto/quantidade com justificativa obrigatória.
+/// Abre o diálogo de edição de foto/quantidades com justificativa obrigatória.
 /// [photoBuilder] desenha a foto atual; [onCapturePhoto] tira uma foto nova na hora.
 Future<BreakageEditResult?> showBreakageEditDialog({
   required BuildContext context,
@@ -59,10 +67,18 @@ class _BreakageEditDialogState extends State<_BreakageEditDialog> {
   final NumberFormat _currency = NumberFormat.currency(locale: 'pt_BR', symbol: 'R\$');
 
   late int _quantidade = widget.breakage.quantity;
+  late int _quantidadePires = widget.breakage.saucerQuantity;
+  late int _quantidadeXicaras = widget.breakage.cupQuantity;
+  late bool _conjuntoPiresXicara = _quantidadePires > 0 || _quantidadeXicaras > 0;
   Uint8List? _newPhoto;
 
   bool get _quantityChanged => _quantidade != widget.breakage.quantity;
-  bool get _hasChanges => _quantityChanged || _newPhoto != null;
+  bool get _saucerChanged => _quantidadePires != widget.breakage.saucerQuantity;
+  bool get _cupChanged => _quantidadeXicaras != widget.breakage.cupQuantity;
+  bool get _hasChanges => _quantityChanged || _saucerChanged || _cupChanged || _newPhoto != null;
+
+  /// Pires e xícaras nunca passam da quantidade (registros antigos podem estar fora da regra).
+  bool get _conjuntoOk => _quantidadePires <= _quantidade && _quantidadeXicaras <= _quantidade;
   bool get _justificationOk => _justificationController.text.trim().length >= _minJustification;
 
   @override
@@ -82,12 +98,60 @@ class _BreakageEditDialogState extends State<_BreakageEditDialog> {
     if (bytes != null && mounted) setState(() => _newPhoto = bytes);
   }
 
+  /// Muda a quantidade e reduz pires/xícaras que passarem dela.
+  void _setQuantidade(int value) {
+    _quantidade = value;
+    _quantidadePires = min(_quantidadePires, value);
+    _quantidadeXicaras = min(_quantidadeXicaras, value);
+  }
+
+  /// Liga/desliga o conjunto: ligado começa em 1; desligado zera as quantidades.
+  void _setConjuntoPiresXicara(bool ligado) {
+    _conjuntoPiresXicara = ligado;
+    _quantidadePires = ligado ? 1 : 0;
+    _quantidadeXicaras = ligado ? 1 : 0;
+  }
+
+  Widget _buildLabel(String text) =>
+      Text(text, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey));
+
+  Widget _buildHint(String text, {Color color = Colors.grey}) => Padding(
+        padding: const EdgeInsets.only(top: 4),
+        child: Text(text, style: TextStyle(fontSize: 11, color: color)),
+      );
+
+  /// Campo de quantidade inteira (≥ 1 e, se houver, ≤ [maxValue]) com botões − / +.
+  Widget _buildQuantityStepper(int value, ValueChanged<int> onChanged, {int? maxValue}) {
+    final canAdd = maxValue == null || value < maxValue;
+    return Container(
+      decoration: BoxDecoration(
+        color: const Color(0xFFF8FAFC),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          IconButton(
+            onPressed: () => onChanged(max(1, value - 1)),
+            icon: const Icon(Icons.remove_rounded, color: Colors.indigo),
+          ),
+          Text('$value', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
+          IconButton(
+            onPressed: canAdd ? () => onChanged(value + 1) : null,
+            icon: Icon(Icons.add_rounded, color: canAdd ? Colors.indigo : Colors.grey),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final b = widget.breakage;
     final unitPrice = b.unitPrice;
 
-    final canSave = _hasChanges && _justificationOk;
+    final canSave = _hasChanges && _conjuntoOk && _justificationOk;
 
     return AlertDialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
@@ -100,7 +164,7 @@ class _BreakageEditDialogState extends State<_BreakageEditDialog> {
           const SizedBox(width: 8),
           Flexible(
             child: Text(
-              'Editar registro #${b.breakageId}',
+              'Editar Registro #${b.breakageId}',
               style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 20),
             ),
           ),
@@ -157,27 +221,7 @@ class _BreakageEditDialogState extends State<_BreakageEditDialog> {
               // Quantidade
               const Text('QUANTIDADE', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey)),
               const SizedBox(height: 6),
-              Container(
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF8FAFC),
-                  border: Border.all(color: const Color(0xFFE2E8F0)),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    IconButton(
-                      onPressed: () => setState(() => _quantidade = max(1, _quantidade - 1)),
-                      icon: const Icon(Icons.remove_rounded, color: Colors.indigo),
-                    ),
-                    Text('$_quantidade', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
-                    IconButton(
-                      onPressed: () => setState(() => _quantidade++),
-                      icon: const Icon(Icons.add_rounded, color: Colors.indigo),
-                    ),
-                  ],
-                ),
-              ),
+              _buildQuantityStepper(_quantidade, (v) => setState(() => _setQuantidade(v))),
               if (_quantityChanged)
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
@@ -187,6 +231,42 @@ class _BreakageEditDialogState extends State<_BreakageEditDialog> {
                     style: const TextStyle(fontSize: 11, color: Colors.grey),
                   ),
                 ),
+              const SizedBox(height: 12),
+
+              // Conjunto pires e xícara
+              Row(
+                children: [
+                  Expanded(child: _buildLabel('CONJUNTO PIRES E XÍCARA')),
+                  Switch(
+                    value: _conjuntoPiresXicara,
+                    activeColor: Colors.indigo,
+                    onChanged: (v) => setState(() => _setConjuntoPiresXicara(v)),
+                  ),
+                ],
+              ),
+              if (_conjuntoPiresXicara) ...[
+                const SizedBox(height: 6),
+                _buildLabel('QUANTIDADE DE PIRES'),
+                const SizedBox(height: 6),
+                _buildQuantityStepper(
+                  _quantidadePires,
+                  (v) => setState(() => _quantidadePires = v),
+                  maxValue: _quantidade,
+                ),
+                if (_saucerChanged) _buildHint('Antes: ${b.saucerQuantity} un'),
+                const SizedBox(height: 12),
+                _buildLabel('QUANTIDADE DE XÍCARAS'),
+                const SizedBox(height: 6),
+                _buildQuantityStepper(
+                  _quantidadeXicaras,
+                  (v) => setState(() => _quantidadeXicaras = v),
+                  maxValue: _quantidade,
+                ),
+                if (_cupChanged) _buildHint('Antes: ${b.cupQuantity} un'),
+                if (!_conjuntoOk)
+                  _buildHint('Pires e xícaras não podem passar da quantidade ($_quantidade).', color: Colors.red),
+              ] else if (_saucerChanged || _cupChanged)
+                _buildHint('Antes: ${b.saucerQuantity} pires • ${b.cupQuantity} xícaras'),
               const SizedBox(height: 12),
 
               // Justificativa
@@ -232,6 +312,8 @@ class _BreakageEditDialogState extends State<_BreakageEditDialog> {
                     context,
                     BreakageEditResult(
                       quantity: _quantityChanged ? _quantidade : null,
+                      saucerQuantity: _saucerChanged ? _quantidadePires : null,
+                      cupQuantity: _cupChanged ? _quantidadeXicaras : null,
                       photo: _newPhoto,
                       justification: _justificationController.text.trim(),
                     ),

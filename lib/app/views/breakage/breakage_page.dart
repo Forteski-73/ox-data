@@ -46,9 +46,16 @@ class _BreakagePageState extends State<BreakagePage> {
   double? _unitPrice;
   bool _loadingPrice = false;
   int _quantidade = 1;
+  bool _conjuntoPiresXicara = false;
+  int _quantidadePires = 0;   // 0 enquanto o conjunto está desligado
+  int _quantidadeXicaras = 0; // 0 enquanto o conjunto está desligado
   String _selectedMotivo = 'Acidente de Manuseio / Queda';
   Uint8List? _capturedPhoto;
   final Set<int> _selectedHistoricoIds = {};
+
+  // Filtros do Histórico que só valem com "Todos" e "Baixados".
+  final TextEditingController _historicoSearchController = TextEditingController();
+  bool _considerarReprovados = false;
   final Set<int> _selectedBaixaIds = {};
 
   final Color _oxfordColor = const Color(0xFF002B49);
@@ -68,6 +75,7 @@ class _BreakagePageState extends State<BreakagePage> {
   void dispose() {
     _productController.removeListener(_onProductTextChanged);
     _productController.dispose();
+    _historicoSearchController.dispose();
     super.dispose();
   }
 
@@ -122,7 +130,10 @@ class _BreakagePageState extends State<BreakagePage> {
         preferredSize: Size.fromHeight(kToolbarHeight),
         child: AppBarCustom(title: 'Gestão de Quebras'),
       ),
-      body: Center(
+      // SafeArea: não deixa a tela ficar atrás dos botões de navegação do celular.
+      body: SafeArea(
+        top: false, // o AppBar já trata o topo
+        child: Center(
         child: Container(
           constraints: const BoxConstraints(maxWidth: 1400),
           height: double.infinity,
@@ -187,6 +198,7 @@ class _BreakagePageState extends State<BreakagePage> {
                 ),
             ],
           ),
+        ),
         ),
       ),
     );
@@ -540,22 +552,7 @@ class _BreakagePageState extends State<BreakagePage> {
           // 4. Quantidade
           _buildSectionLabel('QUANTIDADE'),
           const SizedBox(height: 8),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-            decoration: BoxDecoration(
-              color: const Color(0xFFF8FAFC),
-              border: Border.all(color: const Color(0xFFE2E8F0), width: 1),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                IconButton(onPressed: () => setState(() => _quantidade = max(1, _quantidade - 1)), icon: const Icon(Icons.remove_rounded, color: Colors.indigo, size: 24)),
-                Text('$_quantidade', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
-                IconButton(onPressed: () => setState(() => _quantidade++), icon: const Icon(Icons.add_rounded, color: Colors.indigo, size: 24)),
-              ],
-            ),
-          ),
+          _buildQuantityStepper(_quantidade, (v) => setState(() => _setQuantidade(v))),
           if (_selectedProduct != null && _unitPrice != null)
             Padding(
               padding: const EdgeInsets.only(top: 6),
@@ -566,7 +563,30 @@ class _BreakagePageState extends State<BreakagePage> {
             ),
           const SizedBox(height: 16),
 
-          // 5. Motivo
+          // 5. Conjunto pires e xícara
+          Row(
+            children: [
+              Expanded(child: _buildSectionLabel('CONJUNTO PIRES E XÍCARA')),
+              Switch(
+                value: _conjuntoPiresXicara,
+                activeColor: Colors.indigo,
+                onChanged: (v) => setState(() => _setConjuntoPiresXicara(v)),
+              ),
+            ],
+          ),
+          if (_conjuntoPiresXicara) ...[
+            const SizedBox(height: 8),
+            _buildSectionLabel('QUANTIDADE DE PIRES'),
+            const SizedBox(height: 8),
+            _buildQuantityStepper(_quantidadePires, (v) => setState(() => _quantidadePires = v), maxValue: _quantidade),
+            const SizedBox(height: 16),
+            _buildSectionLabel('QUANTIDADE DE XÍCARAS'),
+            const SizedBox(height: 8),
+            _buildQuantityStepper(_quantidadeXicaras, (v) => setState(() => _quantidadeXicaras = v), maxValue: _quantidade),
+          ],
+          const SizedBox(height: 16),
+
+          // 6. Motivo
           _buildSectionLabel('MOTIVO DA OCORRÊNCIA'),
           const SizedBox(height: 8),
           DropdownButtonFormField<String>(
@@ -606,6 +626,44 @@ class _BreakagePageState extends State<BreakagePage> {
                 const Text('ENVIAR PARA APROVAÇÃO', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, letterSpacing: 0.5)),
               ],
             ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Muda a quantidade e reduz pires/xícaras que passarem dela.
+  void _setQuantidade(int value) {
+    _quantidade = value;
+    _quantidadePires = min(_quantidadePires, value);
+    _quantidadeXicaras = min(_quantidadeXicaras, value);
+  }
+
+  /// Liga/desliga o conjunto: ligado começa em 1; desligado zera as quantidades.
+  void _setConjuntoPiresXicara(bool ligado) {
+    _conjuntoPiresXicara = ligado;
+    _quantidadePires = ligado ? 1 : 0;
+    _quantidadeXicaras = ligado ? 1 : 0;
+  }
+
+  /// Campo de quantidade inteira (≥ 1 e, se houver, ≤ [maxValue]) com botões − / +.
+  Widget _buildQuantityStepper(int value, ValueChanged<int> onChanged, {int? maxValue}) {
+    final canAdd = maxValue == null || value < maxValue;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF8FAFC),
+        border: Border.all(color: const Color(0xFFE2E8F0), width: 1),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          IconButton(onPressed: () => onChanged(max(1, value - 1)), icon: const Icon(Icons.remove_rounded, color: Colors.indigo, size: 24)),
+          Text('$value', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
+          IconButton(
+            onPressed: canAdd ? () => onChanged(value + 1) : null,
+            icon: Icon(Icons.add_rounded, color: canAdd ? Colors.indigo : Colors.grey, size: 24),
           ),
         ],
       ),
@@ -777,6 +835,8 @@ class _BreakagePageState extends State<BreakagePage> {
           storeId: storeId,
           productId: product.productId,
           quantity: _quantidade,
+          saucerQuantity: _quantidadePires,
+          cupQuantity: _quantidadeXicaras,
           reason: _selectedMotivo,
           photoBytes: _capturedPhoto!,
         );
@@ -793,6 +853,7 @@ class _BreakagePageState extends State<BreakagePage> {
           _unitPrice = null;
           _productController.clear();
           _quantidade = 1;
+          _setConjuntoPiresXicara(false);
           _selectedStoreId = storeId; // mantém a loja
         });
         MessageService.showSuccess('Quebra enviada para aprovação do gerente');
@@ -1140,6 +1201,8 @@ class _BreakagePageState extends State<BreakagePage> {
       () => service.editBreakage(
         r,
         quantity: result.quantity,
+        saucerQuantity: result.saucerQuantity,
+        cupQuantity: result.cupQuantity,
         photoBytes: result.photo,
         justification: result.justification,
       ),
@@ -1198,7 +1261,7 @@ class _BreakagePageState extends State<BreakagePage> {
                         }),
               ),
               Text(
-                selecionados.isEmpty ? 'Selecionar todos' : '${selecionados.length} selecionado(s)',
+                selecionados.isEmpty ? 'Selecionar Todos' : '${selecionados.length} selecionado(s)',
                 style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey),
               ),
             ],
@@ -1347,15 +1410,22 @@ class _BreakagePageState extends State<BreakagePage> {
   // ABA 4: HISTÓRICO E AUDITORIA
   // ==========================================
   Widget _buildHistoricoTab(BreakageService service) {
-    final list = service.breakages(BreakageTab.history);
+    final todos = service.breakages(BreakageTab.history);
+    final bool temFiltrosExtras = service.historyStatus == null || service.historyStatus == BreakageStatus.baixado;
+    final list = temFiltrosExtras ? _filtrarHistorico(service, todos) : todos;
 
     final selecionados = list.where((r) => _selectedHistoricoIds.contains(r.breakageId)).toList();
     final todosSelecionados = list.isNotEmpty && selecionados.length == list.length;
 
     return Padding(
       padding: const EdgeInsets.all(16),
-      child: Column(
-        children: [
+      child: RefreshIndicator(
+        onRefresh: () => service.fetchTab(BreakageTab.history),
+        child: CustomScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          slivers: [
+            // Filtros (rolam junto com a lista, para caber com o teclado aberto)
+            SliverToBoxAdapter(child: Column(children: [
           BreakageFilterBar(
             filter: service.filter(BreakageTab.history),
             stores: service.stores,
@@ -1370,15 +1440,49 @@ class _BreakagePageState extends State<BreakagePage> {
                 for (final status in BreakageStatus.historyFilters)
                   _buildFilterChip(service, status, BreakageStatus.shortLabel(status)),
                 // Legado (v1): só aparece se houver registros rejeitados.
-                if (service.historyStatus == BreakageStatus.rejeitado || list.any((r) => r.status == BreakageStatus.rejeitado))
+                if (service.historyStatus == BreakageStatus.rejeitado || todos.any((r) => r.status == BreakageStatus.rejeitado))
                   _buildFilterChip(service, BreakageStatus.rejeitado, BreakageStatus.shortLabel(BreakageStatus.rejeitado)),
               ],
             ),
           ),
-          const SizedBox(height: 8),
+          if (temFiltrosExtras) ...[
+            const SizedBox(height: 8),
+            TextField(
+              controller: _historicoSearchController,
+              onChanged: (_) => setState(() {}),
+              decoration: _fieldDecoration().copyWith(
+                hintText: 'Pesquisar..',
+                isDense: true,
+                prefixIcon: const Icon(Icons.search_rounded, color: Colors.indigo),
+                suffixIcon: _historicoSearchController.text.isEmpty
+                    ? null
+                    : IconButton(
+                        icon: const Icon(Icons.close_rounded, size: 20),
+                        tooltip: 'Limpar pesquisa',
+                        onPressed: () => setState(_historicoSearchController.clear),
+                      ),
+              ),
+            ),
+            Row(
+              children: [
+                const Expanded(
+                  child: Text('Considerar Reprovados?', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                ),
+                Switch(
+                  value: _considerarReprovados,
+                  activeColor: Colors.indigo,
+                  onChanged: (v) => setState(() => _considerarReprovados = v),
+                ),
+              ],
+            ),
+          ],
+            ])),
 
-          // Barra de seleção e exportação
-          Row(
+          // Barra de seleção e exportação (fixa no topo ao rolar)
+          PinnedHeaderSliver(child: Container(
+            color: Colors.white,
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Row(
             children: [
               Checkbox(
                 value: todosSelecionados,
@@ -1396,7 +1500,7 @@ class _BreakagePageState extends State<BreakagePage> {
               ),
               Expanded(
                 child: Text(
-                  selecionados.isEmpty ? 'Selecionar todos' : '${selecionados.length} selecionado(s)',
+                  selecionados.isEmpty ? 'Selecionar Todos' : '${selecionados.length} selecionado(s)',
                   style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey),
                 ),
               ),
@@ -1426,17 +1530,11 @@ class _BreakagePageState extends State<BreakagePage> {
               ),
             ],
           ),
-          const SizedBox(height: 8),
-          Expanded(
-            child: RefreshIndicator(
-              onRefresh: () => service.fetchTab(BreakageTab.history),
-              child: list.isEmpty
-                  ? ListView(
-                      physics: const AlwaysScrollableScrollPhysics(),
-                      children: [_buildEmptyState(service, 'Nenhum registro encontrado')],
-                    )
-                  : ListView.builder(
-                      physics: const AlwaysScrollableScrollPhysics(),
+          )),
+          if (list.isEmpty)
+            SliverToBoxAdapter(child: _buildEmptyState(service, 'Nenhum registro encontrado'))
+          else
+            SliverList.builder(
                       itemCount: list.length,
                       itemBuilder: (context, index) {
                         final r = list[index];
@@ -1495,12 +1593,32 @@ class _BreakagePageState extends State<BreakagePage> {
                           ),
                         );
                       },
-                    ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
+  }
+
+  /// Registros conforme o switch "Considerar reprovados?" e o texto pesquisado
+  /// (parte do nome do produto ou da loja, sem diferenciar maiúsculas e acentos).
+  List<BreakageModel> _filtrarHistorico(BreakageService service, List<BreakageModel> registros) {
+    final termo = _normalizar(_historicoSearchController.text.trim());
+    return registros.where((r) {
+      if (!_considerarReprovados && r.returnCount > 0) return false;
+      return termo.isEmpty ||
+          _normalizar(service.productName(r)).contains(termo) ||
+          _normalizar(service.storeName(r)).contains(termo);
+    }).toList();
+  }
+
+  static String _normalizar(String texto) {
+    const com = 'áàâãäéèêëíìîïóòôõöúùûüç';
+    const sem = 'aaaaaeeeeiiiiooooouuuuc';
+    return texto.toLowerCase().split('').map((c) {
+      final i = com.indexOf(c);
+      return i < 0 ? c : sem[i];
+    }).join();
   }
 
   void _toggleSelecaoHistorico(int id) {
@@ -1515,6 +1633,11 @@ class _BreakagePageState extends State<BreakagePage> {
     'Aprovado Gerente por', 'Data Aprov. Gerente', 'Aprovado CI por', 'Data Aprov. CI',
     'Qtd. Reprovações', 'Último Motivo Reprovação/Exclusão', 'Qtd. Edições', 'Baixado por', 'Data Baixa', 'Foto',
   ];
+
+  /// Colunas do Excel: as da exportação + pires e xícaras, depois de Quantidade.
+  static final int _posConjunto = _colunasExport.indexOf('Quantidade') + 1;
+  static final List<String> _colunasExcel = [..._colunasExport]
+    ..insertAll(_posConjunto, ['Quantidade de Pires', 'Quantidade de Xícaras']);
 
   /// Linha da exportação. [formatNumber] define como os valores saem:
   /// no Excel ficam numéricos (somáveis); no TXT, com vírgula decimal.
@@ -1559,16 +1682,19 @@ class _BreakagePageState extends State<BreakagePage> {
       final sheet = workbook[sheetName];
       workbook.setDefaultSheet(sheetName);
 
-      sheet.appendRow(_colunasExport);
+      sheet.appendRow(_colunasExcel);
       for (final r in registros) {
-        sheet.appendRow(_linhaExport(r, (v) => v ?? ''));
+        sheet.appendRow(_linhaExport(r, (v) => v ?? '')
+          ..insertAll(_posConjunto, [r.saucerQuantity, r.cupQuantity]));
       }
 
-      // Linha de TOTAL (Quantidade e Valor Total).
-      final total = List<Object>.filled(_colunasExport.length, '');
+      // Linha de TOTAL (quantidades e Valor Total).
+      final total = List<Object>.filled(_colunasExcel.length, '');
       total[0] = 'TOTAL';
-      total[5] = registros.fold<int>(0, (sum, r) => sum + r.quantity);
-      total[7] = registros.fold<double>(0, (sum, r) => sum + r.totalForSum);
+      total[_colunasExcel.indexOf('Quantidade')] = registros.fold<int>(0, (sum, r) => sum + r.quantity);
+      total[_posConjunto] = registros.fold<int>(0, (sum, r) => sum + r.saucerQuantity);
+      total[_posConjunto + 1] = registros.fold<int>(0, (sum, r) => sum + r.cupQuantity);
+      total[_colunasExcel.indexOf('Valor Total')] = registros.fold<double>(0, (sum, r) => sum + r.totalForSum);
       sheet.appendRow(total);
 
       final bytes = workbook.encode();

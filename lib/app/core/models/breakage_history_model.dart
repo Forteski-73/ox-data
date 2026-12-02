@@ -27,7 +27,7 @@ class BreakageEvent {
   /// Título exibido na linha do tempo.
   static String label(BreakageHistoryModel e) => switch (e.event) {
         criado           => 'Registrado por ${e.createdBy}',
-        editado          => '${e.createdBy} alterou ${e.isPhotoChange ? 'Foto' : 'Quantidade'}',
+        editado          => '${e.createdBy} alterou ${BreakageField.label(e.fieldName)}',
         aprovadoGerente  => 'Aprovado pelo gerente ${e.createdBy}',
         reenviadoCi      => 'Reenviado a Controles Internos por ${e.createdBy}',
         devolvidoCi      => 'Reprovado por Controles Internos (${e.createdBy})',
@@ -67,8 +67,18 @@ class BreakageEvent {
 
 /// Campos editáveis registrados em eventos EDITADO (`fieldName`).
 class BreakageField {
-  static const String quantity = 'quantity';
-  static const String photoUrl = 'photo_url';
+  static const String quantity       = 'quantity';
+  static const String saucerQuantity = 'saucer_quantity';
+  static const String cupQuantity    = 'cup_quantity';
+  static const String photoUrl       = 'photo_url';
+
+  /// Rótulo do campo; aceita o nome da coluna ou o do JSON.
+  static String label(String? field) => switch (field) {
+        photoUrl || 'photoUrl'             => 'Foto',
+        saucerQuantity || 'saucerQuantity' => 'Quantidade de pires',
+        cupQuantity || 'cupQuantity'       => 'Quantidade de xícaras',
+        _                                  => 'Quantidade',
+      };
 }
 
 /// Linha do histórico retornada por `GET /API/v1/Breakage/{id}/history`.
@@ -111,4 +121,6 @@ class BreakageHistoryModel {
 
   /// Aceita tanto `photo_url` (coluna) quanto `photoUrl` (JSON).
   bool get isPhotoChange => fieldName == BreakageField.photoUrl || fieldName == 'photoUrl';
+
+  bool get isQuantityChange => fieldName == BreakageField.quantity;
 }
