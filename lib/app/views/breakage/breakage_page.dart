@@ -578,11 +578,11 @@ class _BreakagePageState extends State<BreakagePage> {
             const SizedBox(height: 8),
             _buildSectionLabel('QUANTIDADE DE PIRES'),
             const SizedBox(height: 8),
-            _buildQuantityStepper(_quantidadePires, (v) => setState(() => _quantidadePires = v), maxValue: _quantidade),
+            _buildQuantityStepper(_quantidadePires, (v) => setState(() => _quantidadePires = v), minValue: 0, maxValue: _quantidade),
             const SizedBox(height: 16),
             _buildSectionLabel('QUANTIDADE DE XÍCARAS'),
             const SizedBox(height: 8),
-            _buildQuantityStepper(_quantidadeXicaras, (v) => setState(() => _quantidadeXicaras = v), maxValue: _quantidade),
+            _buildQuantityStepper(_quantidadeXicaras, (v) => setState(() => _quantidadeXicaras = v), minValue: 0, maxValue: _quantidade),
           ],
           const SizedBox(height: 16),
 
@@ -646,8 +646,8 @@ class _BreakagePageState extends State<BreakagePage> {
     _quantidadeXicaras = ligado ? 1 : 0;
   }
 
-  /// Campo de quantidade inteira (≥ 1 e, se houver, ≤ [maxValue]) com botões − / +.
-  Widget _buildQuantityStepper(int value, ValueChanged<int> onChanged, {int? maxValue}) {
+  /// Campo de quantidade inteira (≥ [minValue] e, se houver, ≤ [maxValue]) com botões − / +.
+  Widget _buildQuantityStepper(int value, ValueChanged<int> onChanged, {int minValue = 1, int? maxValue}) {
     final canAdd = maxValue == null || value < maxValue;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
@@ -659,7 +659,7 @@ class _BreakagePageState extends State<BreakagePage> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          IconButton(onPressed: () => onChanged(max(1, value - 1)), icon: const Icon(Icons.remove_rounded, color: Colors.indigo, size: 24)),
+          IconButton(onPressed: () => onChanged(max(minValue, value - 1)), icon: const Icon(Icons.remove_rounded, color: Colors.indigo, size: 24)),
           Text('$value', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
           IconButton(
             onPressed: canAdd ? () => onChanged(value + 1) : null,

@@ -206,8 +206,8 @@ Campos, nesta ordem:
 4. **Quantidade**: inteiro ≥ 1, botões − / +.
    - **[NOVO]** Mostrar o **valor total** (quantidade × unitário), atualizado ao mudar a quantidade.
 5. **Conjunto pires e xícara**: toggle switch, desligado por padrão.
-   - Ligado: mostra **Quantidade de pires** e **Quantidade de xícaras** (inteiro ≥ 1, botões − / +,
-     começando em 1). Nenhuma das duas passa da **Quantidade**: o + desabilita no limite e, se a
+   - Ligado: mostra **Quantidade de pires** e **Quantidade de xícaras** (inteiro ≥ 0, botões − / +,
+     começando em 1; cada uma pode ser diminuída até 0). Nenhuma das duas passa da **Quantidade**: o + desabilita no limite e, se a
      Quantidade diminuir, elas são reduzidas junto.
    - Desligado: as duas quantidades são zeradas e os campos ficam escondidos.
    - Não altera o valor total.
@@ -504,8 +504,8 @@ Criar — `POST Breakage` (`BreakageModel.toCreateMap`):
 }
 ```
 
-`saucerQuantity` e `cupQuantity`: ambos `0` (switch desligado) ou ambos `> 0` (switch ligado),
-regra garantida no banco por `ck_breakage_saucer_cup`. Nenhum dos dois pode passar de `quantity`.
+`saucerQuantity` e `cupQuantity`: inteiros `≥ 0` e independentes (um pode ser `0` com o outro
+`> 0`). Switch desligado envia os dois `0`. Nenhum dos dois pode passar de `quantity`.
 
 Editar — `POST Breakage/{id}/edit` (só os campos alterados; `justification` obrigatória):
 
@@ -786,8 +786,8 @@ Adicionar valores **no fim** do ENUM não altera os dados existentes.
 | `store_id` | `storeId` (+ `storeName` via JOIN) | Loja responsável (FK `store`) |
 | `product_id` | `productId` (+ `productName` via JOIN) | Produto quebrado (FK `product`) |
 | `quantity` | `quantity` | Quantas peças quebraram (editável pelo gerente) |
-| `saucer_quantity` | `saucerQuantity` | Quantidade de pires (0 = não é conjunto) |
-| `cup_quantity` | `cupQuantity` | Quantidade de xícaras (0 = não é conjunto) |
+| `saucer_quantity` | `saucerQuantity` | Quantidade de pires (0 = nenhum pires) |
+| `cup_quantity` | `cupQuantity` | Quantidade de xícaras (0 = nenhuma xícara) |
 | `unit_price` | `unitPrice` | Preço unitário gravado no registro |
 | `total_value` | `totalValue` | `quantity × unit_price` (coluna gerada) |
 | `reason` | `reason` | Motivo da quebra |

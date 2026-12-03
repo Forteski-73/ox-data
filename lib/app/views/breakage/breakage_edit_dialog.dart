@@ -120,8 +120,8 @@ class _BreakageEditDialogState extends State<_BreakageEditDialog> {
         child: Text(text, style: TextStyle(fontSize: 11, color: color)),
       );
 
-  /// Campo de quantidade inteira (≥ 1 e, se houver, ≤ [maxValue]) com botões − / +.
-  Widget _buildQuantityStepper(int value, ValueChanged<int> onChanged, {int? maxValue}) {
+  /// Campo de quantidade inteira (≥ [minValue] e, se houver, ≤ [maxValue]) com botões − / +.
+  Widget _buildQuantityStepper(int value, ValueChanged<int> onChanged, {int minValue = 1, int? maxValue}) {
     final canAdd = maxValue == null || value < maxValue;
     return Container(
       decoration: BoxDecoration(
@@ -133,7 +133,7 @@ class _BreakageEditDialogState extends State<_BreakageEditDialog> {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           IconButton(
-            onPressed: () => onChanged(max(1, value - 1)),
+            onPressed: () => onChanged(max(minValue, value - 1)),
             icon: const Icon(Icons.remove_rounded, color: Colors.indigo),
           ),
           Text('$value', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
@@ -251,6 +251,7 @@ class _BreakageEditDialogState extends State<_BreakageEditDialog> {
                 _buildQuantityStepper(
                   _quantidadePires,
                   (v) => setState(() => _quantidadePires = v),
+                  minValue: 0,
                   maxValue: _quantidade,
                 ),
                 if (_saucerChanged) _buildHint('Antes: ${b.saucerQuantity} un'),
@@ -260,6 +261,7 @@ class _BreakageEditDialogState extends State<_BreakageEditDialog> {
                 _buildQuantityStepper(
                   _quantidadeXicaras,
                   (v) => setState(() => _quantidadeXicaras = v),
+                  minValue: 0,
                   maxValue: _quantidade,
                 ),
                 if (_cupChanged) _buildHint('Antes: ${b.cupQuantity} un'),
